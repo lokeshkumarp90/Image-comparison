@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Image Similarity Checker</title>
+  <style>
+    body { font-family: Arial; padding: 2em; }
+    .image-preview { margin: 1em 0; }
+  </style>
+</head>
+<body>
+  <h1>Compare Image Similarity</h1>
+  <input type="file" id="img1" accept="image/*">
+  <input type="file" id="img2" accept="image/*">
+  <button onclick="compareImages()">Compare </button>
+  <div class="image-preview">
+    <img id="preview1" width="150">
+    <img id="preview2" width="150">
+  </div>
+  <h3 id="output"></h3>
+
+  <script>
+  debugger;
+    let imgData1 = null, imgData2 = null;
+
+    document.getElementById('img1').onchange = function(event) {
+      loadImage(event.target.files[0], 'preview1', data => imgData1 = data);
+    };
+    document.getElementById('img2').onchange = function(event) {
+      loadImage(event.target.files[0], 'preview2', data => imgData2 = data);
+    };
+
+    function loadImage(file, previewId, callback) {
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        document.getElementById(previewId).src = e.target.result;
+        callback(e.target.result);
+      };
+      reader.readAsDataURL(file);
+    }
+
+    async function compareImages() {
+      if (!imgData1 || !imgData2) {
+        alert('Please upload both images.');
+        return;
+      }
+
+      document.getElementById('output').innerText = 'Checking similarity ...';
+
+      // Prepare messages for Perplexity API (as documented)
+      const apiKey = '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'; // Replace with your API key
+      const endpoint = 'https://api.perplexity.ai/chat/completions';
+
+      const messages = [
+        {
+          role: "user",
+          content: [
+            {type: "text", text: "Compare these two images for global visual similarity and return a percentage score (0-100%), and a brief explanation."},
+            {type: "image_url", image_url: {url: imgData1}},
+            {type: "image_url", image_url: {url: imgData2}}
+          ]
+        }
+      ];
+
+      const body = {
+        model: "sonar-pro",  // Or other supported model
+        stream: false,
+        messages: messages
+      };
+
+      try {
+        const response = await fetch(endpoint, {
+          method: 'POST',
+          headers: {
+            'accept': 'application/json',
+            'content-type': 'application/json',
+            'Authorization': `Bearer ${apiKey}`
+          },
+          body: JSON.stringify(body)
+        });
+        const data = await response.json();
+        // Extract result (model response)
+        const result = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content
+          ? data.choices[0].message.content
+          : "No similarity result found.";
+        document.getElementById('output').innerText = result;
+      } catch (err) {
+        document.getElementById('output').innerText = 'Error: ' + err.message;
+      }
+    }
+  </script>
+</body>
+</html>
